@@ -1,0 +1,641 @@
+
+import React, { useEffect, useMemo, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+
+// === CONFIGURACIÓN BÁSICA ===
+const IVA_RATE = 0.16; // IVA México 16%
+const DELIVERY_FEE = 35; // Envío base (puedes cambiarlo)
+const WHATSAPP_NUMBER = "525512345678"; // Coloca tu número con lada 52 para MX
+
+const CATEGORIES = [
+  "Entradas",
+  "Arroz y Fideos",
+  "Pollo",
+  "Cerdo",
+  "Mariscos",
+  "Vegetariano",
+  "Bebidas",
+  "Postres",
+];
+
+// === MENÚ DE EJEMPLO ===
+const MENU = [
+  {
+    id: "e1",
+    name: "Rollitos primavera (4 pzas)",
+    category: "Entradas",
+    price: 65,
+    spicy: false,
+    veg: true,
+    desc: "Crujientes, rellenos de verduras con salsa agridulce.",
+    img: "https://images.unsplash.com/photo-1604908176997-4312920b21b3?q=80&w=900&auto=format&fit=crop",
+  },
+  {
+    id: "e2",
+    name: "Dumplings al vapor (6 pzas)",
+    category: "Entradas",
+    price: 89,
+    spicy: false,
+    veg: false,
+    desc: "Rellenos de cerdo y jengibre con salsa de soya.",
+    img: "https://images.unsplash.com/photo-1617195737494-8d9a21c90b81?q=80&w=900&auto=format&fit=crop",
+  },
+  {
+    id: "af1",
+    name: "Arroz frito Yangzhou",
+    category: "Arroz y Fideos",
+    price: 95,
+    spicy: false,
+    veg: false,
+    desc: "Arroz salteado con huevo, jamón, camarón y verduras.",
+    img: "https://images.unsplash.com/photo-1512058564366-18510be2db19?q=80&w=900&auto=format&fit=crop",
+  },
+  {
+    id: "af2",
+    name: "Chow Mein de verduras",
+    category: "Arroz y Fideos",
+    price: 92,
+    spicy: false,
+    veg: true,
+    desc: "Fideos salteados con vegetales frescos y salsa de soya.",
+    img: "https://images.unsplash.com/photo-1617191519920-1d44a2fdbb09?q=80&w=900&auto=format&fit=crop",
+  },
+  {
+    id: "p1",
+    name: "Pollo a la naranja",
+    category: "Pollo",
+    price: 118,
+    spicy: false,
+    veg: false,
+    desc: "Crujiente con glaseado cítrico y toque de chile seco.",
+    img: "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?q=80&w=900&auto=format&fit=crop",
+  },
+  {
+    id: "p2",
+    name: "Pollo Kung Pao",
+    category: "Pollo",
+    price: 125,
+    spicy: true,
+    veg: false,
+    desc: "Con cacahuate, chile y verduras. Picante.",
+    img: "https://images.unsplash.com/photo-1579584425555-c3ce17fd4351?q=80&w=900&auto=format&fit=crop",
+  },
+  {
+    id: "c1",
+    name: "Cerdo agridulce",
+    category: "Cerdo",
+    price: 119,
+    spicy: false,
+    veg: false,
+    desc: "Clásico, crujiente con piña y pimientos.",
+    img: "https://images.unsplash.com/photo-1544025162-d76694265947?q=80&w=900&auto=format&fit=crop",
+  },
+  {
+    id: "m1",
+    name: "Camarón al ajillo",
+    category: "Mariscos",
+    price: 145,
+    spicy: false,
+    veg: false,
+    desc: "Salteado con ajo y jengibre, toque de limón.",
+    img: "https://images.unsplash.com/photo-1604908554027-6653e6d6b37b?q=80&w=900&auto=format&fit=crop",
+  },
+  {
+    id: "v1",
+    name: "Mapo tofu (versión vegetariana)",
+    category: "Vegetariano",
+    price: 110,
+    spicy: true,
+    veg: true,
+    desc: "Tofu en salsa picante con doubanjiang y pimienta Sichuan.",
+    img: "https://images.unsplash.com/photo-1512058564366-18510be2db19?q=80&w=900&auto=format&fit=crop",
+  },
+  {
+    id: "b1",
+    name: "Té de jazmín frío",
+    category: "Bebidas",
+    price: 45,
+    spicy: false,
+    veg: true,
+    desc: "Aromático y refrescante.",
+    img: "https://images.unsplash.com/photo-1544787219-7f47ccb76574?q=80&w=900&auto=format&fit=crop",
+  },
+  {
+    id: "po1",
+    name: "Peras pochadas al té",
+    category: "Postres",
+    price: 69,
+    spicy: false,
+    veg: true,
+    desc: "Peras en almíbar con especias orientales.",
+    img: "https://images.unsplash.com/photo-1526312426976-593c2d0c8ad1?q=80&w=900&auto=format&fit=crop",
+  },
+];
+
+// === UTILIDADES ===
+const currency = (n) =>
+  n.toLocaleString("es-MX", { style: "currency", currency: "MXN" });
+
+const useLocalStorage = (key, initial) => {
+  const [value, setValue] = useState(() => {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : initial;
+    } catch {
+      return initial;
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch {}
+  }, [key, value]);
+  return [value, setValue];
+};
+
+// === COMPONENTE PRINCIPAL ===
+export default function ChineseFoodApp() {
+  const [query, setQuery] = useState("");
+  const [cat, setCat] = useState("Entradas");
+  const [sort, setSort] = useState("recomendados");
+  const [cart, setCart] = useLocalStorage("cart", []); // [{id, qty}]
+  const [showCart, setShowCart] = useState(false);
+  const [showCheckout, setShowCheckout] = useState(false);
+  const [customer, setCustomer] = useLocalStorage("customer", {
+    nombre: "",
+    telefono: "",
+    direccion: "",
+    entrega: "recoger", // 'recoger' | 'domicilio'
+    pago: "efectivo", // 'efectivo' | 'tarjeta' | 'transferencia'
+    notas: "",
+  });
+
+  // Filtrado y ordenamiento
+  const filtered = useMemo(() => {
+    let items = MENU.filter((m) => m.category === cat);
+    if (query.trim()) {
+      const q = query.toLowerCase();
+      items = items.filter(
+        (m) =>
+          m.name.toLowerCase().includes(q) ||
+          m.desc.toLowerCase().includes(q)
+      );
+    }
+    switch (sort) {
+      case "precio_asc":
+        items.sort((a, b) => a.price - b.price);
+        break;
+      case "precio_desc":
+        items.sort((a, b) => b.price - a.price);
+        break;
+      default:
+        // recomendados: picantes primero, luego vegetarianos
+        items.sort((a, b) => Number(b.spicy) - Number(a.spicy));
+    }
+    return items;
+  }, [cat, query, sort]);
+
+  const detailsById = useMemo(() => {
+    const map = new Map();
+    MENU.forEach((m) => map.set(m.id, m));
+    return map;
+  }, []);
+
+  // Carrito derivado
+  const cartDetailed = useMemo(() => {
+    return cart.map((ci) => ({ ...ci, item: detailsById.get(ci.id) }));
+  }, [cart, detailsById]);
+
+  const subtotal = useMemo(
+    () => cartDetailed.reduce((acc, it) => acc + it.item.price * it.qty, 0),
+    [cartDetailed]
+  );
+  const iva = subtotal * IVA_RATE;
+  const envio = customer.entrega === "domicilio" && subtotal > 0 ? DELIVERY_FEE : 0;
+  const total = subtotal + iva + envio;
+
+  // Acciones carrito
+  const addToCart = (id) => {
+    setCart((prev) => {
+      const found = prev.find((p) => p.id === id);
+      if (found) return prev.map((p) => (p.id === id ? { ...p, qty: p.qty + 1 } : p));
+      return [...prev, { id, qty: 1 }];
+    });
+    setShowCart(true);
+  };
+  const inc = (id) => setCart((prev) => prev.map((p) => (p.id === id ? { ...p, qty: p.qty + 1 } : p)));
+  const dec = (id) =>
+    setCart((prev) =>
+      prev
+        .map((p) => (p.id === id ? { ...p, qty: p.qty - 1 } : p))
+        .filter((p) => p.qty > 0)
+    );
+  const removeItem = (id) => setCart((prev) => prev.filter((p) => p.id !== id));
+  const clearCart = () => setCart([]);
+
+  // WhatsApp order link
+  const waMessage = useMemo(() => {
+    if (cartDetailed.length === 0) return "Hola, me gustaría hacer un pedido.";
+    const lines = [
+      "*Pedido - Comida China*",
+      ...cartDetailed.map(
+        (ci) => `• ${ci.item.name} x${ci.qty} — ${currency(ci.item.price * ci.qty)}`
+      ),
+      `Subtotal: ${currency(subtotal)}`,
+      `IVA (16%): ${currency(iva)}`,
+      ...(envio ? [`Envío: ${currency(envio)}`] : []),
+      `Total: ${currency(total)}`,
+      "",
+      "*Datos de entrega*",
+      `Nombre: ${customer.nombre || ""}`,
+      `Teléfono: ${customer.telefono || ""}`,
+      `Entrega: ${customer.entrega}`,
+      ...(customer.entrega === "domicilio" ? [`Dirección: ${customer.direccion || ""}`] : []),
+      `Pago: ${customer.pago}`,
+      ...(customer.notas ? ["Notas: " + customer.notas] : []),
+    ];
+    return lines.join("\n");
+  }, [cartDetailed, subtotal, iva, envio, total, customer]);
+
+  const waHref = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(waMessage)}`;
+
+  // UI Helpers
+  const Tag = ({ children, color = "bg-red-100 text-red-700" }) => (
+    <span className={`px-2 py-0.5 text-xs rounded-full ${color}`}>{children}</span>
+  );
+
+  // Animación
+  const variants = {
+    hidden: { opacity: 0, y: 10 },
+    visible: { opacity: 1, y: 0 },
+  };
+
+  return (
+    <div className="min-h-screen bg-neutral-50 text-neutral-900">
+      {/* Header */}
+      <header className="sticky top-0 z-30 bg-white/80 backdrop-blur border-b border-neutral-200">
+        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center gap-3">
+          <span className="text-2xl">🥢</span>
+          <div className="flex-1">
+            <h1 className="text-xl font-semibold leading-tight">Wok Express · Comida China</h1>
+            <p className="text-xs text-neutral-500 -mt-0.5">Pedidos de 12:00 a 22:00 · Entrega en Naucalpan</p>
+          </div>
+          <button
+            onClick={() => setShowCart((s) => !s)}
+            className="relative rounded-2xl px-4 py-2 bg-neutral-900 text-white hover:bg-neutral-800 transition"
+          >
+            Carrito ({cart.reduce((a, b) => a + b.qty, 0)})
+          </button>
+        </div>
+      </header>
+
+      {/* Controles */}
+      <section className="max-w-6xl mx-auto px-4 mt-6">
+        <div className="grid md:grid-cols-3 gap-3">
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Buscar platillo o ingrediente..."
+            className="md:col-span-2 w-full rounded-2xl border border-neutral-300 px-4 py-2 focus:outline-none focus:ring-2 focus:ring-neutral-900"
+          />
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value)}
+            className="w-full rounded-2xl border border-neutral-300 px-4 py-2 focus:outline-none focus:ring-2 focus:ring-neutral-900"
+          >
+            <option value="recomendados">Orden: Recomendados</option>
+            <option value="precio_asc">Precio: menor a mayor</option>
+            <option value="precio_desc">Precio: mayor a menor</option>
+          </select>
+        </div>
+
+        {/* Categorías */}
+        <div className="mt-4 flex gap-2 overflow-x-auto pb-2">
+          {CATEGORIES.map((c) => (
+            <button
+              key={c}
+              onClick={() => setCat(c)}
+              className={`px-4 py-1.5 rounded-full border transition whitespace-nowrap ${
+                cat === c
+                  ? "bg-neutral-900 text-white border-neutral-900"
+                  : "bg-white border-neutral-300 hover:bg-neutral-100"
+              }`}
+            >
+              {c}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* Grid del menú */}
+      <main className="max-w-6xl mx-auto px-4 mt-6 pb-32">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <AnimatePresence>
+            {filtered.map((m) => (
+              <motion.article
+                key={m.id}
+                layout
+                initial="hidden"
+                animate="visible"
+                exit="hidden"
+                variants={variants}
+                className="bg-white rounded-2xl border border-neutral-200 overflow-hidden shadow-sm hover:shadow-md transition"
+              >
+                <div className="h-40 w-full overflow-hidden">
+                  <img
+                    src={m.img}
+                    alt={m.name}
+                    className="w-full h-40 object-cover hover:scale-105 transition"
+                    loading="lazy"
+                  />
+                </div>
+                <div className="p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <h3 className="font-semibold leading-tight">{m.name}</h3>
+                    <span className="font-semibold">{currency(m.price)}</span>
+                  </div>
+                  <p className="text-sm text-neutral-600 mt-1 line-clamp-2">{m.desc}</p>
+                  <div className="mt-2 flex items-center gap-2">
+                    {m.spicy && <Tag>🌶️ Picante</Tag>}
+                    {m.veg && <Tag color="bg-emerald-100 text-emerald-700">🥦 Veg</Tag>}
+                    <Tag color="bg-neutral-100 text-neutral-700">{m.category}</Tag>
+                  </div>
+                  <div className="mt-3 flex items-center justify-between">
+                    <button
+                      onClick={() => addToCart(m.id)}
+                      className="rounded-xl px-3 py-2 bg-neutral-900 text-white hover:bg-neutral-800 transition"
+                    >
+                      Agregar
+                    </button>
+                    <button
+                      onClick={() => setShowCart(true)}
+                      className="text-sm text-neutral-600 hover:text-neutral-900"
+                    >
+                      Ver carrito
+                    </button>
+                  </div>
+                </div>
+              </motion.article>
+            ))}
+          </AnimatePresence>
+        </div>
+      </main>
+
+      {/* Drawer Carrito */}
+      <AnimatePresence>
+        {showCart && (
+          <motion.aside
+            initial={{ x: "100%" }}
+            animate={{ x: 0 }}
+            exit={{ x: "100%" }}
+            transition={{ type: "spring", stiffness: 300, damping: 30 }}
+            className="fixed top-0 right-0 h-full w-full max-w-md bg-white shadow-2xl border-l border-neutral-200 z-40 flex flex-col"
+          >
+            <div className="p-4 border-b border-neutral-200 flex items-center justify-between">
+              <h2 className="text-lg font-semibold">Tu carrito</h2>
+              <button
+                onClick={() => setShowCart(false)}
+                className="rounded-full px-3 py-1.5 bg-neutral-100 hover:bg-neutral-200"
+              >
+                Cerrar
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-auto p-4">
+              {cartDetailed.length === 0 ? (
+                <p className="text-neutral-600">Aún no tienes productos en el carrito.</p>
+              ) : (
+                <ul className="space-y-3">
+                  {cartDetailed.map((ci) => (
+                    <li
+                      key={ci.id}
+                      className="border border-neutral-200 rounded-xl p-3 flex gap-3 items-center"
+                    >
+                      <img
+                        src={ci.item.img}
+                        alt={ci.item.name}
+                        className="w-16 h-16 object-cover rounded-lg"
+                      />
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium truncate">{ci.item.name}</p>
+                        <p className="text-sm text-neutral-600">{currency(ci.item.price)}</p>
+                        <div className="mt-2 flex items-center gap-2">
+                          <button
+                            onClick={() => dec(ci.id)}
+                            className="w-8 h-8 rounded-lg bg-neutral-100 hover:bg-neutral-200"
+                          >
+                            −
+                          </button>
+                          <span className="w-8 text-center">{ci.qty}</span>
+                          <button
+                            onClick={() => inc(ci.id)}
+                            className="w-8 h-8 rounded-lg bg-neutral-900 text-white hover:bg-neutral-800"
+                          >
+                            +
+                          </button>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-semibold">{currency(ci.item.price * ci.qty)}</p>
+                        <button
+                          onClick={() => removeItem(ci.id)}
+                          className="text-xs text-red-600 hover:underline mt-1"
+                        >
+                          Quitar
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <div className="p-4 border-t border-neutral-200 space-y-3">
+              {/* Preferencias de entrega y pago */}
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  value={customer.entrega}
+                  onChange={(e) => setCustomer({ ...customer, entrega: e.target.value })}
+                  className="rounded-xl border border-neutral-300 px-3 py-2"
+                >
+                  <option value="recoger">Recoger en local</option>
+                  <option value="domicilio">Entrega a domicilio</option>
+                </select>
+                <select
+                  value={customer.pago}
+                  onChange={(e) => setCustomer({ ...customer, pago: e.target.value })}
+                  className="rounded-xl border border-neutral-300 px-3 py-2"
+                >
+                  <option value="efectivo">Pago en efectivo</option>
+                  <option value="tarjeta">Tarjeta</option>
+                  <option value="transferencia">Transferencia</option>
+                </select>
+              </div>
+
+              {/* Totales */}
+              <div className="text-sm space-y-1">
+                <div className="flex justify-between"><span>Subtotal</span><span>{currency(subtotal)}</span></div>
+                <div className="flex justify-between"><span>IVA (16%)</span><span>{currency(iva)}</span></div>
+                {envio ? (
+                  <div className="flex justify-between"><span>Envío</span><span>{currency(envio)}</span></div>
+                ) : null}
+                <div className="flex justify-between font-semibold text-base"><span>Total</span><span>{currency(total)}</span></div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={clearCart}
+                  className="rounded-xl px-3 py-2 bg-neutral-100 hover:bg-neutral-200"
+                  disabled={cartDetailed.length === 0}
+                >
+                  Vaciar
+                </button>
+                <button
+                  onClick={() => setShowCheckout(true)}
+                  className="rounded-xl px-3 py-2 bg-neutral-900 text-white hover:bg-neutral-800"
+                  disabled={cartDetailed.length === 0}
+                >
+                  Finalizar pedido
+                </button>
+              </div>
+
+              <a
+                href={waHref}
+                target="_blank"
+                rel="noreferrer"
+                className={`block text-center rounded-xl px-3 py-2 border ${
+                  cartDetailed.length ? "border-emerald-600 text-emerald-700 hover:bg-emerald-50" : "border-neutral-300 text-neutral-400 cursor-not-allowed"
+                }`}
+                onClick={(e) => { if (cartDetailed.length === 0) e.preventDefault(); }}
+              >
+                Enviar por WhatsApp
+              </a>
+            </div>
+          </motion.aside>
+        )}
+      </AnimatePresence>
+
+      {/* Checkout modal */}
+      <AnimatePresence>
+        {showCheckout && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 bg-black/40 flex items-end md:items-center justify-center"
+          >
+            <motion.div
+              initial={{ y: 40, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 40, opacity: 0 }}
+              className="w-full md:max-w-lg bg-white rounded-t-2xl md:rounded-2xl p-4 md:p-6 shadow-xl"
+            >
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="text-lg font-semibold">Datos del pedido</h3>
+                <button
+                  onClick={() => setShowCheckout(false)}
+                  className="rounded-full px-3 py-1.5 bg-neutral-100 hover:bg-neutral-200"
+                >
+                  Cerrar
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3">
+                <input
+                  value={customer.nombre}
+                  onChange={(e) => setCustomer({ ...customer, nombre: e.target.value })}
+                  placeholder="Nombre y apellidos*"
+                  className="w-full rounded-xl border border-neutral-300 px-3 py-2"
+                />
+                <input
+                  value={customer.telefono}
+                  onChange={(e) => setCustomer({ ...customer, telefono: e.target.value })}
+                  placeholder="Teléfono*"
+                  className="w-full rounded-xl border border-neutral-300 px-3 py-2"
+                />
+                {customer.entrega === "domicilio" && (
+                  <input
+                    value={customer.direccion}
+                    onChange={(e) => setCustomer({ ...customer, direccion: e.target.value })}
+                    placeholder="Dirección completa (calle, número, colonia)"
+                    className="w-full rounded-xl border border-neutral-300 px-3 py-2"
+                  />
+                )}
+                <textarea
+                  value={customer.notas}
+                  onChange={(e) => setCustomer({ ...customer, notas: e.target.value })}
+                  placeholder="Notas para cocina / repartidor (opcional)"
+                  className="w-full rounded-xl border border-neutral-300 px-3 py-2 min-h-[90px]"
+                />
+              </div>
+
+              <div className="mt-4 flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-neutral-600">Total</p>
+                  <p className="text-xl font-semibold">{currency(total)}</p>
+                </div>
+                <div className="flex gap-2">
+                  <a
+                    href={waHref}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="rounded-xl px-4 py-2 border border-emerald-600 text-emerald-700 hover:bg-emerald-50"
+                    onClick={() => setShowCheckout(false)}
+                  >
+                    Enviar por WhatsApp
+                  </a>
+                  <button
+                    onClick={() => {
+                      // Aquí podrías llamar a tu API real
+                      alert("¡Pedido creado! (demo)\n\nPuedes integrar un backend o Google Sheets.");
+                      setShowCheckout(false);
+                      clearCart();
+                    }}
+                    className="rounded-xl px-4 py-2 bg-neutral-900 text-white hover:bg-neutral-800"
+                  >
+                    Confirmar pedido
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Footer fijo */}
+      <footer className="fixed bottom-0 inset-x-0 bg-white border-t border-neutral-200">
+        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+          <div className="text-sm text-neutral-600">
+            {cartDetailed.length > 0 ? (
+              <>
+                <span>{cart.reduce((a, b) => a + b.qty, 0)} artículos · </span>
+                <span className="font-medium">{currency(total)}</span>
+              </>
+            ) : (
+              <span>Elige tus platillos favoritos ✨</span>
+            )}
+          </div>
+          <div className="flex gap-2">
+            <a
+              href={waHref}
+              target="_blank"
+              rel="noreferrer"
+              className={`rounded-xl px-4 py-2 border ${
+                cartDetailed.length ? "border-emerald-600 text-emerald-700 hover:bg-emerald-50" : "border-neutral-300 text-neutral-400 cursor-not-allowed"
+              }`}
+              onClick={(e) => { if (cartDetailed.length === 0) e.preventDefault(); }}
+            >
+              WhatsApp
+            </a>
+            <button
+              onClick={() => setShowCart(true)}
+              className="rounded-xl px-4 py-2 bg-neutral-900 text-white hover:bg-neutral-800"
+            >
+              Ver carrito
+            </button>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}
